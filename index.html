@@ -3,7 +3,7 @@
 <title>Wächter Verträge</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'">
 <meta name="theme-color" content="#111113"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Verträge">
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-vertraege-180.png">
 <style>
 :root{--bg:#111113;--karte:#1C1C20;--text:#F4F1EF;--neben:#A8A5A3;--akzent:#E5484D;--hell:#FF7B7F;--tief:#A31621;--rahmen:#38363B;--warn:#F2B84B}
 *{box-sizing:border-box}
@@ -55,9 +55,34 @@ thead th{border:0}tbody th{color:var(--neben);font-weight:400;position:sticky;le
 summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
 a{color:var(--hell)}nav button{min-width:0;padding:0 2px}
 dt{flex:0 0 44%;hyphens:auto}th,td{hyphens:auto}td button{padding:0 8px;font-size:13px;white-space:nowrap}
+/* Rot = hier tippen, Gelb = überfällig oder Achtung, Grün = erledigt. Ausgewähltes ist hell. */
+:root{--karte:#232328;--ok:#5FB88A}
+nav{background:#1C1C20}
+button,.knopf{background:transparent}button.haupt{background:var(--tief)}
+button.an{background:var(--text);border-color:var(--text);color:var(--bg)}
+nav button.an{background:none;color:var(--hell)}
+header{min-height:44px}header>div{flex:1;min-width:0}
+#gear{width:44px;padding:0;border:0;color:var(--neben);flex:none}#gear.an{background:none;color:var(--hell)}#gear[hidden]{display:none}
+.kopfzahl{margin-top:20px}.kopfzahl b{display:block;font-size:26px;line-height:1.2}
+.liste{background:var(--karte);border-radius:16px;margin-top:10px;overflow:hidden}
+.liste>*+*{border-top:1px solid var(--rahmen)}
+.liste>button,.liste>div{display:flex;width:100%;align-items:center;justify-content:flex-start;gap:12px;min-height:60px;padding:10px 12px 10px 16px;text-align:left;font-weight:400;font-size:16px;line-height:1.4}
+.liste>button{border-width:0;border-radius:0}.liste>button+*,.liste>*+button{border-top:1px solid var(--rahmen)}
+.liste>button:active{background:#2C2C32}.liste>button:focus-visible{outline-offset:-2px}
+.liste .mitte{flex:1;min-width:0;overflow-wrap:anywhere}.liste b{display:block;font-weight:600}.liste small{display:block;font-size:13px}
+.liste .ic{color:var(--neben);flex:none}.liste .pfeil{width:18px;height:18px}
+.liste em{font-style:normal;text-align:right;white-space:nowrap;flex:none;font-size:14px}
+.liste .eil .ic:first-child,.liste .eil small{color:var(--warn)}
+.kreis{width:28px;height:28px;border-radius:50%;border:2px solid #77747A;flex:none;display:flex;align-items:center;justify-content:center;color:transparent}
+.liste .kreis .ic{width:18px;height:18px;stroke-width:3;color:inherit}
+.da .kreis{background:var(--ok);border-color:var(--ok);color:var(--bg)}.da b{color:var(--neben);font-weight:400}.da small{color:var(--ok)}
+dialog{background:var(--karte);color:var(--text);border:1px solid var(--rahmen);border-radius:16px;padding:20px;margin:auto auto calc(12px + env(safe-area-inset-bottom));width:min(calc(100vw - 24px),536px);max-width:none;max-height:85vh}
+dialog::backdrop{background:#000a}dialog>button{width:100%;margin-top:10px}dialog h2{margin:0;font-size:20px}
+.sterne{color:var(--text)}.wahl button.voll{color:var(--text)}
+h2+.liste,h2+.karte{margin-top:0}
 </style></head><body>
 <div class="wrap">
-<header><svg width="40" height="40" viewBox="0 0 64 64" fill="none" stroke="#E5484D" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" role="img" aria-label="Rhodesian Ridgeback"><path d="M14 60C18 46 18 36 20 28C22 16 30 10 39 11C44 12 46 16 48 20L59 25C62 26 62 32 58 34L47 36C44 40 40 42 38 46C37 52 40 56 42 60"/><path d="M28 17C22 20 21 31 25 38C31 36 35 27 34 18Z"/><circle cx="43" cy="22" r="1.4" fill="#E5484D"/></svg><div><h1 id="titel">Verträge</h1><div class="neben" id="sync">Lade …</div></div></header>
+<header><svg width="40" height="40" viewBox="0 0 64 64" fill="none" stroke="#E5484D" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" role="img" aria-label="Rhodesian Ridgeback"><path d="M14 60C18 46 18 36 20 28C22 16 30 10 39 11C44 12 46 16 48 20L59 25C62 26 62 32 58 34L47 36C44 40 40 42 38 46C37 52 40 56 42 60"/><path d="M28 17C22 20 21 31 25 38C31 36 35 27 34 18Z"/><circle cx="43" cy="22" r="1.4" fill="#E5484D"/></svg><div><h1 id="titel">Verträge</h1><div class="neben" id="sync">Lade …</div></div><button id="gear" data-a="tab" data-v="mehr" aria-label="Einstellungen" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM19 12a7 7 0 0 0-.1-1.300l2-1.500-2-3.400-2.300 1a7 7 0 0 0-2.200-1.300L14 3h-4l-.4 2.500a7 7 0 0 0-2.200 1.300l-2.300-1-2 3.400 2 1.500a7 7 0 0 0 0 2.600l-2 1.500 2 3.400 2.300-1a7 7 0 0 0 2.200 1.300L10 21h4l.4-2.500a7 7 0 0 0 2.200-1.300l2.300 1 2-3.400-2-1.500a7 7 0 0 0 .1-1.300z"/></svg></button></header>
 <main id="main"></main>
 </div>
 <nav id="nav"></nav>

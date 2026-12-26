@@ -1,9 +1,9 @@
 'use strict';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const IC={haus:'M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6',datei:'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',plan:'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5',waage:'M12 4v16M8 20h8M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z',mehr:'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6',plus:'M12 5v14M5 12h14',
+const IC={pfeil:'M9 5l7 7-7 7',haken:'M5 12l5 5 9-10',haus:'M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6',datei:'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',plan:'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5',waage:'M12 4v16M8 20h8M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z',mehr:'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6',plus:'M12 5v14M5 12h14',
 auto:'M4 16v-4l2-6h12l2 6v4zM4 12h16M7 16v3M17 16v3',sofa:'M5 11V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4M3 11a2 2 0 0 1 4 0v3h10v-3a2 2 0 0 1 4 0v7H3zM6 18v2M18 18v2',schild:'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',recht:'M5 21h10M10 17V8M6 8l4-4 5 5-4 4zM14 10l6 6',blitz:'M13 3L5 14h6l-1 7 8-11h-6z',netz:'M3 9a13 13 0 0 1 18 0M6 13a8 8 0 0 1 12 0M9 16.500a4 4 0 0 1 6 0M12 20v.1',tele:'M7 3h10v18H7zM11 18h2',play:'M3 5h18v13H3zM10 9l5 2.500-5 2.500zM8 21h8',sport:'M7 7v10M17 7v10M4 9v6M20 9v6M7 12h10',herz:'M12 20C5 15 3 12 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 12 19 15 12 20z'};
-const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
+const ic=(n,k='')=>`<svg class="ic ${k}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 
 /* ---------- Checklisten je Vertragsart ---------- */
 const JN='jn',SB=['sb','Selbstbeteiligung'];
@@ -105,7 +105,8 @@ async function lade(){
   catch(e){if(token!==t)return;stand=fehlertext(e);pruefeAblauf(e)}
   if(S.entwurf||S.angebot||S.blatt||document.activeElement?.matches('input,textarea,select'))zeigeStand();else zeichne();
 }
-function zeigeStand(){$('#sync').textContent=!token?(lies_('wv-tresor',null)?'Gesperrt':'Noch nicht verbunden'):stand||(offen.length?'Übertrage …':S.geladen?'Mit GitHub synchron':'Lade …')}
+function zeigeStand(){$('#sync').textContent=!token?(lies_('wv-tresor',null)?'Gesperrt':'Noch nicht verbunden'):stand||(offen.length?'Übertrage …':S.geladen?lage():'Lade …')}
+function lage(){const t=alleTermine().filter(t=>!t.still),n=t.filter(dran).length;return n?(n===1?'1 Termin':n+' Termine')+' jetzt prüfen':t.length?'Nächster Termin am '+datum(t[0].tag):S.vertraege.length?'Zurzeit keine Termine':'Noch keine Verträge'}
 
 /* ---------- Rechnen und Formatieren ---------- */
 const euro=n=>n.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
@@ -118,7 +119,7 @@ const beendet=v=>{const e=v.status==='gekuendigt'?v.gekuendigtZum:v.kuendigung?.
 const laufend=()=>S.vertraege.filter(v=>!beendet(v));
 const noch=t=>{const n=FRIST.abstand(t,FRIST.heute());return n<0?'jetzt':n===0?'heute':n===1?'noch 1 Tag':'noch '+n+' Tage'};
 const alleTermine=()=>laufend().flatMap(v=>FRIST.termine(v,FRIST.heute()).map(t=>({...t,v}))).sort((a,b)=>a.tag.localeCompare(b.tag));
-const TYP={kuendigung:'Kündigung muss da sein',sonder:'Sonderkündigung muss da sein',ende:'Vertrag endet',vergleich:'Jährlicher Vergleich'};
+const TYP={kuendigung:'Kündigung muss da sein bis',sonder:'Sonderkündigung muss da sein bis',ende:'Vertrag endet am',vergleich:'Jährlicher Vergleich am'};
 const dran=t=>!t.still&&FRIST.abstand(t.tag,FRIST.heute())<=(t.typ==='vergleich'?0:56);
 const fristen=v=>FRIST.termine(v,FRIST.heute()).filter(t=>t.typ!=='vergleich');
 function kurz(v){
@@ -135,19 +136,20 @@ const fehlt=v=>{const l=[],k=v.kuendigung||{};if(v.beitrag==null)l.push('Beitrag
   for(const[f,n]of art(v)[2])if(!v.details?.[f])l.push(n);return l};
 
 /* ---------- Ansichten ---------- */
-const zeile=(v,rechts='',eil)=>`<button class="vt ${eil?'eil':''}" data-a="oeffne" data-v="${esc(v.id)}">${ic(art(v)[1])}<span><b>${esc(v.name)}</b><small class="neben">${esc(kurz(v))}</small></span><em>${rechts}</em></button>`;
-const terminZeile=t=>`<button class="vt ${dran(t)?'eil':''}" data-a="oeffne" data-v="${esc(t.v.id)}">${ic(art(t.v)[1])}<span><b>${esc(t.v.name)}</b><small class="neben">${TYP[t.typ]}: ${datum(t.tag)}${t.typ==='kuendigung'?'<br>Vertrag endet dann am '+datum(t.ende):''}</small></span><em class="${dran(t)?'warn':'neben'}">${t.still?'bleibt':noch(t.tag)}</em></button>`;
+const box=x=>x.length?`<div class="liste">${x.join('')}</div>`:'';
+const zeile=(v,rechts='')=>`<button data-a="oeffne" data-v="${esc(v.id)}">${ic(art(v)[1])}<span class="mitte"><b>${esc(v.name)}</b>${S.tab==='vertraege'&&v.name!==art(v)[0]?`<small class="neben">${esc(art(v)[0])}</small>`:''}<small class="neben">${esc(kurz(v))}</small></span>${rechts?`<em>${rechts}</em>`:''}${ic('pfeil','pfeil')}</button>`;
+const terminZeile=t=>`<button class="${dran(t)?'eil':''}" data-a="oeffne" data-v="${esc(t.v.id)}">${ic(art(t.v)[1])}<span class="mitte"><b>${esc(t.v.name)}</b><small class="neben">${TYP[t.typ]} ${datum(t.tag)}</small></span><em class="${dran(t)?'warn':'neben'}">${t.still?'bleibt':noch(t.tag)}</em>${ic('pfeil','pfeil')}</button>`;
 const leer=()=>`<div class="karte"><b>${S.geladen?'Noch keine Verträge':'Lade …'}</b>${S.geladen?`<div class="neben">Schick mir einen Vertrag im Chat, oder trage ihn hier von Hand ein.</div><button class="haupt voll" data-a="neu">${ic('plus')}Vertrag anlegen</button>`:''}</div>`;
 function vUebersicht(){
   const l=laufend();if(!l.length)return leer();
   const jahr=l.reduce((s,v)=>s+(proJahr(v)||0),0),ts=alleTermine(),jetzt=ts.filter(dran),dann=ts.filter(t=>!dran(t)).slice(0,3),luecken=l.filter(v=>v.status!=='gekuendigt'&&fehlt(v).length),best=l.filter(v=>v.status==='gekuendigt'&&!v.bestaetigt);
   const gruppen={};l.forEach(v=>{const n=VERSICHERUNG.includes(v.art)?'Versicherungen':art(v)[0];gruppen[n]=(gruppen[n]||0)+(proJahr(v)||0)});
-  return `<div class="karte held"><div class="neben">Alle Verträge zusammen</div><b>${euro(jahr/12)} im Monat</b><div class="neben">${euro(jahr)} im Jahr · ${l.length} ${l.length===1?'Vertrag':'Verträge'}</div></div>
-  ${jetzt.length?'<h2>Jetzt prüfen</h2>'+jetzt.map(terminZeile).join(''):''}
-  ${best.length?'<h2>Bestätigung fehlt</h2>'+best.map(v=>zeile(v)).join(''):''}
-  ${dann.length?'<h2>Nächste Fristen</h2>'+dann.map(terminZeile).join(''):''}
-  <h2>Kosten im Monat</h2><div class="karte" style="margin-top:0"><dl>${Object.entries(gruppen).sort((a,b)=>b[1]-a[1]).map(([n,x])=>`<div><dt>${n}</dt><dd>${euro(x/12)}</dd></div>`).join('')}</dl></div>
-  ${luecken.length?'<h2>Angaben fehlen</h2>'+luecken.map(v=>zeile(v,`<span class="neben">${fehlt(v).length} offen</span>`)).join(''):''}`;
+  return `<div class="kopfzahl" style="margin-top:4px"><b>${euro(jahr/12)} im Monat</b><div class="neben">${euro(jahr)} im Jahr · ${l.length} ${l.length===1?'Vertrag':'Verträge'}</div></div>
+  ${jetzt.length?'<h2>Jetzt prüfen</h2>'+box(jetzt.map(terminZeile)):''}
+  ${best.length?'<h2>Bestätigung fehlt</h2>'+box(best.map(v=>zeile(v))):''}
+  ${dann.length?'<h2>Nächste Fristen</h2>'+box(dann.map(terminZeile)):''}
+  <h2>Kosten im Monat</h2><div class="karte" style="margin-top:0;padding:8px 16px"><dl>${Object.entries(gruppen).sort((a,b)=>b[1]-a[1]).map(([n,x])=>`<div><dt>${n}</dt><dd>${euro(x/12)}</dd></div>`).join('')}</dl></div>
+  ${luecken.length?'<h2>Angaben fehlen</h2>'+box(luecken.map(v=>zeile(v,`<span class="neben">${fehlt(v).length} offen</span>`))):''}`;
 }
 function vVertraege(){
   if(S.entwurf)return vFormular();
@@ -155,8 +157,8 @@ function vVertraege(){
   if(!S.vertraege.length)return leer();
   const alt=S.vertraege.filter(beendet),preis=v=>v.beitrag==null?'':`${euro(proJahr(v)/12)}<br><small class="neben">im Monat</small>`;
   return `<button class="haupt" data-a="neu" style="width:100%">${ic('plus')}Vertrag anlegen</button>`+
-  Object.keys(ARTEN).map(k=>{const l=laufend().filter(v=>(ARTEN[v.art]?v.art:'sonst')===k);return l.length?`<h2>${ARTEN[k][0]}</h2>`+l.map(v=>zeile(v,preis(v))).join(''):''}).join('')+
-  (alt.length?`<details><summary>Beendete Verträge (${alt.length})</summary>${alt.map(v=>zeile(v)).join('')}</details>`:'');
+  box(Object.keys(ARTEN).flatMap(k=>laufend().filter(v=>(ARTEN[v.art]?v.art:'sonst')===k).map(v=>zeile(v,preis(v)))))+
+  (alt.length?`<details style="margin-top:12px"><summary>Beendete Verträge (${alt.length})</summary>${box(alt.map(v=>zeile(v)))}</details>`:'');
 }
 const paare=l=>{const x=l.filter(p=>p[1]!=null&&p[1]!=='');return x.length?`<dl>${x.map(p=>`<div><dt>${p[0]}</dt><dd>${esc(p[1])}</dd></div>`).join('')}</dl>`:''};
 const block=(titel,html)=>html?`<div class="karte"><h2>${titel}</h2>${html}</div>`:'';
@@ -220,9 +222,9 @@ function vFormular(){
 function vFristen(){
   const ts=alleTermine();if(!laufend().length)return leer();
   const frei=laufend().filter(v=>v.status!=='gekuendigt'&&!fristen(v).length&&FRIST.fruehestens(v,FRIST.heute())),ohne=laufend().filter(v=>v.status!=='gekuendigt'&&!fristen(v).length&&!FRIST.fruehestens(v,FRIST.heute())),gek=laufend().filter(v=>v.status==='gekuendigt');
-  let monat='';
-  return ts.map(t=>{const m=new Date(t.tag+'T12:00').toLocaleDateString('de-DE',{month:'long',year:'numeric'}),k=m!==monat?`<h2>${m}</h2>`:'';monat=m;return k+terminZeile(t)}).join('')+
-  (frei.length?'<h2>Jederzeit kündbar</h2>'+frei.map(v=>zeile(v)).join(''):'')+(gek.length?'<h2>Gekündigt</h2>'+gek.map(v=>zeile(v)).join(''):'')+(ohne.length?'<h2>Frist fehlt</h2>'+ohne.map(v=>zeile(v)).join(''):'');
+  const monate={};ts.forEach(t=>{const m=new Date(t.tag+'T12:00').toLocaleDateString('de-DE',{month:'long',year:'numeric'});(monate[m]??=[]).push(terminZeile(t))});
+  const teil=(n,l)=>l.length?`<h2>${n}</h2>`+box(l.map(v=>zeile(v))):'';
+  return Object.entries(monate).map(([m,l])=>`<h2>${m}</h2>`+box(l)).join('')+teil('Jederzeit kündbar',frei)+teil('Gekündigt',gek)+teil('Frist fehlt',ohne);
 }
 function vVergleich(){
   const l=laufend();if(!l.length)return leer();
@@ -239,7 +241,7 @@ function vVergleich(){
     ${reihe('','',an.map((a,i)=>`<button data-a="angebotweg" data-v="${i}" aria-label="Angebot ${esc(a.anbieter)} entfernen">Entfernen</button>`))}</tbody></table></div><p class="neben">Hell markiert: Hier unterscheiden sich die Leistungen.</p></div>`:'<div class="karte"><b>Noch kein Angebot</b><div class="neben">Trage ein Angebot ein. Dann siehst du Preis und Leistung nebeneinander.</div></div>')+
   `<div class="neben" style="margin-top:12px">${esc(kurz(v))}</div><button class="haupt voll" data-a="angebotneu">${ic('plus')}Angebot eintragen</button>`;
 }
-function vMehr(){return `<div class="karte"><h2>Erinnerungen</h2><div class="neben">Mitteilung 8 Wochen, 4 Wochen und 1 Woche vor jeder Frist und am Tag deines jährlichen Vergleichs. Einmal pro Gerät einschalten.</div><button class="haupt voll" data-a="push">Mitteilungen einschalten</button></div>
+function vMehr(){return `<div class="karte"><h2>Erinnerungen</h2><div class="neben">Mitteilung 8 Wochen, 4 Wochen und 1 Woche vor jeder Frist und am Tag deines jährlichen Vergleichs. Einmal pro Gerät einschalten.</div><button class="voll" data-a="push">Mitteilungen einschalten</button></div>
   <div class="karte"><h2>Sicherheit</h2><div class="neben">Die App sperrt sich nach 5 Minuten im Hintergrund. Auf dem Handy liegen die Daten verschlüsselt, auf GitHub in deinem privaten Repository.</div>${GESICHT.moeglich()?`<button class="voll" data-a="gesichtein">${gesicht()?'Face ID neu einrichten':'Face ID einrichten'}</button>`:''}<button class="voll" data-a="sperren">Jetzt sperren</button><button class="voll" data-a="tauschen">GitHub-Schlüssel tauschen</button><button class="voll" data-a="trennen">${S.trennen?(offen.length?'Nicht übertragene Änderungen gehen verloren. Trotzdem?':'Wirklich entfernen?'):'Schlüssel von diesem Handy entfernen'}</button></div>
   <div class="karte"><h2>Daten</h2><button class="voll" data-a="neuladen" style="margin-top:0">Neu laden</button></div>
   <p class="neben">Die Fristen rechnet die App aus deinen Angaben. Es gilt immer, was im Vertrag steht.</p>`}
@@ -251,12 +253,12 @@ function vVerbinden(){
     <ol class="neben" style="margin-top:12px"><li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Schlüssel bei GitHub anlegen</a></li><li>Bei „Repository access“ nur <b>vertraege-daten</b> wählen.</li><li>Bei „Permissions“ den Punkt <b>Contents</b> auf „Read and write“ stellen.</li></ol>
     ${pw('tok','GitHub-Schlüssel','off')}${konto}${pw('pw','Neues Passwort (mindestens 10 Zeichen)','new-password')}${pw('pw2','Passwort wiederholen','new-password')}<div class="status" id="fehler" role="alert"></div><button class="haupt voll" type="submit">Speichern</button></form>`;
 }
-const T={uebersicht:['Übersicht',vUebersicht,'haus'],vertraege:['Verträge',vVertraege,'datei'],fristen:['Fristen',vFristen,'plan'],vergleich:['Vergleich',vVergleich,'waage'],mehr:['Mehr',vMehr,'mehr']};
+const T={uebersicht:['Übersicht',vUebersicht,'haus'],vertraege:['Verträge',vVertraege,'datei'],fristen:['Fristen',vFristen,'plan'],vergleich:['Vergleich',vVergleich,'waage'],mehr:['Einstellungen',vMehr]};
 function zeichne(){
   $('#titel').textContent=token?T[S.tab][0]:'Verträge';
   $('#main').innerHTML=(S.meldung?`<div class="status" role="status" style="margin:0 0 12px">${esc(S.meldung)}</div>`:'')+(token?T[S.tab][1]():vVerbinden());
-  $('#nav').innerHTML=token?Object.entries(T).map(([k,t])=>`<button data-a="tab" data-v="${k}" class="${S.tab===k?'an':''}" ${S.tab===k?'aria-current="page"':''}>${ic(t[2])}${t[0]}</button>`).join(''):'';
-  $('#nav').style.display=token?'':'none';zeigeStand();
+  $('#nav').innerHTML=token?Object.entries(T).filter(([,t])=>t[2]).map(([k,t])=>`<button data-a="tab" data-v="${k}" class="${S.tab===k?'an':''}" ${S.tab===k?'aria-current="page"':''}>${ic(t[2])}${t[0]}</button>`).join(''):'';
+  $('#nav').style.display=token?'':'none';$('#gear').hidden=!token;$('#gear').className=S.tab==='mehr'?'an':'';zeigeStand();
 }
 
 /* ---------- Mitteilungen ---------- */
