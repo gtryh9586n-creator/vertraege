@@ -110,15 +110,17 @@ const proJahr=v=>v.beitrag==null?null:v.beitrag*(ZAHL[v.zahlweise]||ZAHL.monat)[
 const vt=id=>S.vertraege.find(v=>v.id===id);
 const beendet=v=>{const e=v.status==='gekuendigt'?v.gekuendigtZum:v.kuendigung?.modus==='fest'?v.kuendigung.ablauf:'';return !!e&&e<FRIST.heute()};
 const laufend=()=>S.vertraege.filter(v=>!beendet(v));
-const noch=t=>{const n=FRIST.abstand(t,FRIST.heute());return n===0?'heute':n===1?'noch 1 Tag':'noch '+n+' Tage'};
+const noch=t=>{const n=FRIST.abstand(t,FRIST.heute());return n<0?'jetzt':n===0?'heute':n===1?'noch 1 Tag':'noch '+n+' Tage'};
 const alleTermine=()=>laufend().flatMap(v=>FRIST.termine(v,FRIST.heute()).map(t=>({...t,v}))).sort((a,b)=>a.tag.localeCompare(b.tag));
-const TYP={kuendigung:'Kündigung muss da sein',sonder:'Sonderkündigung muss da sein',ende:'Vertrag endet'};
-const dran=t=>!t.still&&FRIST.abstand(t.tag,FRIST.heute())<=56;
+const TYP={kuendigung:'Kündigung muss da sein',sonder:'Sonderkündigung muss da sein',ende:'Vertrag endet',vergleich:'Jährlicher Vergleich'};
+const dran=t=>!t.still&&FRIST.abstand(t.tag,FRIST.heute())<=(t.typ==='vergleich'?0:56);
+const fristen=v=>FRIST.termine(v,FRIST.heute()).filter(t=>t.typ!=='vergleich');
 function kurz(v){
   if(v.status==='gekuendigt')return'Gekündigt'+(v.gekuendigtZum?' zum '+datum(v.gekuendigtZum):'')+(v.bestaetigt?'':' · Bestätigung fehlt');
-  const t=FRIST.termine(v,FRIST.heute())[0];
+  const t=fristen(v)[0];
   if(t)return(t.typ==='ende'?'Endet am ':'Kündbar bis ')+datum(t.tag)+(t.still?' · bleibt diesmal':'');
   const f=FRIST.fruehestens(v,FRIST.heute());
+  if(f===FRIST.heute())return'Täglich kündbar';
   return f?'Jederzeit kündbar, frühestens zum '+datum(f):'Frist fehlt noch';
 }
 const fehlt=v=>{const l=[],k=v.kuendigung||{};if(v.beitrag==null)l.push('Beitrag');
@@ -156,7 +158,7 @@ const punkte=t=>{const l=String(t||'').split('\n').map(s=>s.trim()).filter(Boole
 const einheit=(n,e)=>n+' '+(+n===1?{Tage:'Tag',Wochen:'Woche',Monate:'Monat'}[e]||e:e);
 const feld=(id,l,w='',typ='text',mehr='')=>`<label for="${id}">${l}</label><input id="${id}" type="${typ}" value="${esc(w)}" ${mehr}>`;
 function vDetail(v){
-  const h=FRIST.heute(),k=v.kuendigung||{},ts=FRIST.termine(v,h),t=ts.find(x=>x.typ!=='sonder'),luecken=fehlt(v),f=FRIST.fruehestens(v,h),gek=v.status==='gekuendigt';
+  const h=FRIST.heute(),k=v.kuendigung||{},ts=FRIST.termine(v,h),t=ts.find(x=>x.typ!=='sonder'&&x.typ!=='vergleich'),j=ts.find(x=>x.typ==='vergleich'),luecken=fehlt(v),f=FRIST.fruehestens(v,h),gek=v.status==='gekuendigt';
   const MOD={verlaengerung:'Verlängert sich automatisch',jederzeit:'Jederzeit kündbar',fest:'Endet von selbst'};
   let aktion='';
   if(S.blatt==='erhoehung')aktion=`<form class="karte" id="erhoehung"><h2>Beitrag erhöht</h2>${feld('e-beitrag','Neuer Beitrag in Euro ('+(ZAHL[v.zahlweise]||ZAHL.monat)[0]+')','','text','inputmode="decimal" required')}${feld('e-ab','Gilt ab',h,'date','required')}${feld('e-post','Schreiben erhalten am',h,'date')}${feld('e-sonder','Sonderkündigung möglich bis',VERSICHERUNG.includes(v.art)?FRIST.plusMonate(h,1):'','date')}
@@ -167,12 +169,13 @@ function vDetail(v){
     ${v.beitrag!=null?`<p style="margin:12px 0 0"><b style="font-size:22px">${euro(v.beitrag)}</b> <span class="neben">${(ZAHL[v.zahlweise]||ZAHL.monat)[0]}${v.zahlweise!=='jahr'?' · '+euro(proJahr(v))+' im Jahr':''}</span></p>`:''}</div>
   ${ts.filter(x=>x.typ==='sonder').map(x=>`<div class="karte" style="border:1px solid var(--warn)"><b class="warn">Sonderkündigung bis ${datum(x.tag)}</b><div class="neben">${noch(x.tag)}, dann muss sie beim Anbieter sein.</div></div>`).join('')}
   <div class="karte" ${t&&dran(t)?'style="border:1px solid var(--warn)"':''}><h2>Kündigung</h2>
-    ${gek?`<b>${esc(kurz(v))}</b>`:t?`<b class="${dran(t)?'warn':''}">${t.typ==='ende'?'Endet am':'Muss da sein bis'} ${datum(t.tag)}</b> <span class="neben">(${noch(t.tag)})</span>`:f?`<b>Frühestens zum ${datum(f)}</b><div class="neben">wenn die Kündigung heute eingeht</div>`:'<b class="warn">Frist fehlt noch</b>'}
-    ${paare([['Beginn',datum(v.beginn)],['Art',MOD[k.modus]],[k.modus==='jederzeit'?'Mindestlaufzeit bis':'Laufzeit bis',datum((t&&k.modus==='verlaengerung')?t.ende:k.ablauf)],['Mindestlaufzeit',v.mindest],['Verlängerung',k.modus==='verlaengerung'&&k.verlaengerung?'um '+einheit(k.verlaengerung,'Monate'):''],['Frist',k.modus!=='fest'&&k.frist!=null?einheit(k.frist,k.einheit||'Monate')+({monatsende:' zum Monatsende',werktag3:' zum Monatsende, Eingang bis zum 3. Werktag'}[k.zum]||''):''],['Form',k.form]])}
+    ${gek?`<b>${esc(kurz(v))}</b>`:t?`<b class="${dran(t)?'warn':''}">${t.typ==='ende'?'Endet am':'Muss da sein bis'} ${datum(t.tag)}</b> <span class="neben">(${noch(t.tag)})</span>`:f===h?'<b>Täglich kündbar</b><div class="neben">Der Vertrag endet, sobald die Kündigung da ist. Schließe erst den neuen ab.</div>':f?`<b>Frühestens zum ${datum(f)}</b><div class="neben">wenn die Kündigung heute eingeht</div>`:'<b class="warn">Frist fehlt noch</b>'}
+    ${paare([['Beginn',datum(v.beginn)],['Art',MOD[k.modus]],[k.modus==='jederzeit'?'Mindestlaufzeit bis':'Laufzeit bis',datum((t&&k.modus==='verlaengerung')?t.ende:k.ablauf)],['Mindestlaufzeit',v.mindest],['Verlängerung',k.modus==='verlaengerung'&&k.verlaengerung?'um '+einheit(k.verlaengerung,'Monate'):''],['Frist',k.modus!=='fest'&&k.frist!=null?k.frist===0?'keine':einheit(k.frist,k.einheit||'Monate')+({monatsende:' zum Monatsende',werktag3:' zum Monatsende, Eingang bis zum 3. Werktag'}[k.zum]||''):''],['Form',k.form]])}
     ${gek?`<div class="reihe" style="margin-top:12px">${v.bestaetigt?'':'<button class="haupt" data-a="bestaetigt">Bestätigung ist da</button>'}<button data-a="zurueckgenommen">Doch nicht gekündigt</button></div>`:
     `${t?`<button class="voll" data-a="behalten" data-v="${t.tag}">${t.still?'Wieder erinnern':'Diesmal behalten'}</button><div class="neben" style="margin-top:4px">${t.still?'Für diese Frist kommt keine Erinnerung.':'Erinnerungen 8 Wochen, 4 Wochen und 1 Woche vorher.'}</div>`:''}
     <div class="reihe" style="margin-top:12px"><button data-a="blatt" data-v="erhoehung">Beitrag erhöht</button><button data-a="blatt" data-v="kuendigen">Gekündigt</button></div>`}</div>
   ${aktion}
+  ${j&&!gek?`<div class="karte" ${dran(j)?'style="border:1px solid var(--warn)"':''}><h2>Jährlicher Vergleich</h2><b class="${dran(j)?'warn':''}">${dran(j)?'Jetzt vergleichen':'Nächster: '+datum(j.tag)}</b><div class="neben">An diesem Tag kommt eine Mitteilung, jedes Jahr.</div>${dran(j)?`<button class="voll" data-a="verglichen" data-v="${j.tag}">Für dieses Jahr erledigt</button>`:''}</div>`:''}
   ${block('Wichtigste Angaben',paare(art(v)[2].map(([f,n])=>[n,v.details?.[f]])))}
   ${block('Enthalten',punkte(v.enthalten))}${block('Nicht enthalten',punkte(v.ausgeschlossen))}
   ${block('Unterlagen und Kontakt',paare([['Vertragsnummer',v.nummer],['Kontakt',v.kontakt],['Ablage',v.ablage]]))}
@@ -202,6 +205,7 @@ function vFormular(){
     ${m==='verlaengerung'?ff('kuendigung.verlaengerung','Verlängert sich um (Monate)','text','inputmode="numeric"'):''}
     ${m&&m!=='fest'?`<div class="reihe"><div>${ff('kuendigung.frist','Kündigungsfrist','text','inputmode="numeric"')}</div><div>${fs('kuendigung.einheit','Einheit',[['Monate','Monate'],['Wochen','Wochen'],['Tage','Tage']])}</div></div>`:''}
     ${m==='jederzeit'?fs('kuendigung.zum','Kündbar zum',[['','jedem Tag'],['monatsende','Monatsende'],['werktag3','Monatsende, Eingang bis 3. Werktag (Miete)']]):''}
+    ${ff('vergleichAm','Jährlich vergleichen am (erster Termin)','date')}<div class="neben">Praktisch bei Verträgen ohne Stichtag.</div>
     ${fs('kuendigung.form','Form der Kündigung',[['','Weiß ich noch nicht'],['Textform (E-Mail reicht)','Textform (E-Mail reicht)'],['Schriftform (Brief mit Unterschrift)','Schriftform (Brief mit Unterschrift)'],['Online','Online']])}</div>
   <div class="karte"><h2>${esc(art(e)[0])}: das solltest du wissen</h2>${art(e)[2].map(detailFeld).join('')}</div>
   <div class="karte"><h2>Leistungen und Notizen</h2>${fm('enthalten','Enthalten (ein Punkt pro Zeile)')}${fm('ausgeschlossen','Nicht enthalten (ein Punkt pro Zeile)')}${ff('ablage','Wo liegt das Original?')}${fm('notiz','Notiz')}</div>
@@ -209,7 +213,7 @@ function vFormular(){
 }
 function vFristen(){
   const ts=alleTermine();if(!laufend().length)return leer();
-  const frei=laufend().filter(v=>v.status!=='gekuendigt'&&!FRIST.termine(v,FRIST.heute()).length&&FRIST.fruehestens(v,FRIST.heute())),ohne=laufend().filter(v=>v.status!=='gekuendigt'&&!FRIST.termine(v,FRIST.heute()).length&&!FRIST.fruehestens(v,FRIST.heute())),gek=laufend().filter(v=>v.status==='gekuendigt');
+  const frei=laufend().filter(v=>v.status!=='gekuendigt'&&!fristen(v).length&&FRIST.fruehestens(v,FRIST.heute())),ohne=laufend().filter(v=>v.status!=='gekuendigt'&&!fristen(v).length&&!FRIST.fruehestens(v,FRIST.heute())),gek=laufend().filter(v=>v.status==='gekuendigt');
   let monat='';
   return ts.map(t=>{const m=new Date(t.tag+'T12:00').toLocaleDateString('de-DE',{month:'long',year:'numeric'}),k=m!==monat?`<h2>${m}</h2>`:'';monat=m;return k+terminZeile(t)}).join('')+
   (frei.length?'<h2>Jederzeit kündbar</h2>'+frei.map(v=>zeile(v)).join(''):'')+(gek.length?'<h2>Gekündigt</h2>'+gek.map(v=>zeile(v)).join(''):'')+(ohne.length?'<h2>Frist fehlt</h2>'+ohne.map(v=>zeile(v)).join(''):'');
@@ -229,7 +233,7 @@ function vVergleich(){
     ${reihe('','',an.map((a,i)=>`<button data-a="angebotweg" data-v="${i}" aria-label="Angebot ${esc(a.anbieter)} entfernen">Entfernen</button>`))}</tbody></table></div><p class="neben">Hell markiert: Hier unterscheiden sich die Leistungen.</p></div>`:'<div class="karte"><b>Noch kein Angebot</b><div class="neben">Trage ein Angebot ein. Dann siehst du Preis und Leistung nebeneinander.</div></div>')+
   `<div class="neben" style="margin-top:12px">${esc(kurz(v))}</div><button class="haupt voll" data-a="angebotneu">${ic('plus')}Angebot eintragen</button>`;
 }
-function vMehr(){return `<div class="karte"><h2>Erinnerungen</h2><div class="neben">Mitteilung 8 Wochen, 4 Wochen und 1 Woche vor jeder Frist. Einmal pro Gerät einschalten.</div><button class="haupt voll" data-a="push">Mitteilungen einschalten</button></div>
+function vMehr(){return `<div class="karte"><h2>Erinnerungen</h2><div class="neben">Mitteilung 8 Wochen, 4 Wochen und 1 Woche vor jeder Frist und am Tag deines jährlichen Vergleichs. Einmal pro Gerät einschalten.</div><button class="haupt voll" data-a="push">Mitteilungen einschalten</button></div>
   <div class="karte"><h2>Sicherheit</h2><div class="neben">Die App sperrt sich nach 5 Minuten im Hintergrund. Auf dem Handy liegen die Daten verschlüsselt, auf GitHub in deinem privaten Repository.</div>${GESICHT.moeglich()?`<button class="voll" data-a="gesichtein">${gesicht()?'Face ID neu einrichten':'Face ID einrichten'}</button>`:''}<button class="voll" data-a="sperren">Jetzt sperren</button><button class="voll" data-a="trennen">${S.trennen?(offen.length?'Nicht übertragene Änderungen gehen verloren. Trotzdem?':'Wirklich entfernen?'):'Schlüssel von diesem Handy entfernen'}</button></div>
   <div class="karte"><h2>Daten</h2><button class="voll" data-a="neuladen" style="margin-top:0">Neu laden</button></div>
   <p class="neben">Die Fristen rechnet die App aus deinen Angaben. Es gilt immer, was im Vertrag steht.</p>`}
@@ -284,6 +288,7 @@ document.addEventListener('click',e=>{
   else if(a==='blatt'){S.blatt=w;zeichne();return $('#'+w).scrollIntoView({block:'center'})}
   else if(a==='blattzu')S.blatt=null;
   else if(a==='behalten')speichere(v.id,{...v,geprueft:v.geprueft===w?'':w});
+  else if(a==='verglichen')speichere(v.id,{...v,verglichen:w});
   else if(a==='bestaetigt')speichere(v.id,{...v,bestaetigt:true});
   else if(a==='zurueckgenommen')speichere(v.id,{...v,status:'aktiv',gekuendigtZum:'',bestaetigt:false});
   else if(a==='loeschen'){if(S.loeschen){speichere(v.id,null);zu();nachOben()}else S.loeschen=true}

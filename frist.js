@@ -22,6 +22,12 @@ const FRIST=(()=>{
     }
     return null;
   }
+  /* jährlicher Vergleich: bleibt 14 Tage stehen, bis er als erledigt markiert ist */
+  function vergleich(v,h){
+    if(!v.vergleichAm)return null;
+    for(let i=0;i<200;i++){const t=plusMonate(v.vergleichAm,i*12);if(t>=plusTage(h,-14)&&t!==v.verglichen)return t}
+    return null;
+  }
   /* alle anstehenden Termine eines Vertrags */
   function termine(v,h){
     const l=[],k=v.kuendigung||{};
@@ -30,6 +36,7 @@ const FRIST=(()=>{
     if(n)l.push({typ:'kuendigung',tag:n.frist,ende:n.ende,still:v.geprueft===n.frist});
     if(k.modus==='fest'&&k.ablauf&&k.ablauf>=h)l.push({typ:'ende',tag:k.ablauf,ende:k.ablauf,still:v.geprueft===k.ablauf});
     if(v.sonderBis&&v.sonderBis>=h)l.push({typ:'sonder',tag:v.sonderBis,still:false});
+    const j=vergleich(v,h);if(j)l.push({typ:'vergleich',tag:j,still:false});
     return l.sort((a,b)=>a.tag.localeCompare(b.tag));
   }
   /* jederzeit kündbar: frühestes Ende, wenn die Kündigung heute eingeht */
