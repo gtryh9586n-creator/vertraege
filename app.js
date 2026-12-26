@@ -43,14 +43,15 @@ async function verschliesse(t,pw){const salz=crypto.getRandomValues(new Uint8Arr
 async function schliesseAuf(pw){const t=lies_('wv-tresor',null);return oeffnePaket(await ableiten(pw,u8(t.salz)),t)}
 async function kopieSchluessel(t){const k=await crypto.subtle.importKey('raw',kodiere(t),'HKDF',false,['deriveKey']);return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(32),info:kodiere('waechter-vertraege-kopie')},k,AES,false,['encrypt','decrypt'])}
 const gesicht=()=>{const r=lies_('wv-gesicht',null);return lies_('wv-tresor',null)&&GESICHT.moeglich()&&GESICHT.gilt(r)?r:null};
-async function gesichtEin(){const t=token;if(!t)throw new Error('gesperrt');if(!merke('wv-gesicht',await GESICHT.einrichten('Wächter Verträge',kodiere(t))))throw new Error('speicher')}
+async function gesichtEin(){const t=wurzel;if(!t)throw new Error('gesperrt');if(!merke('wv-gesicht',await GESICHT.einrichten('Wächter Verträge',kodiere(t))))throw new Error('speicher')}
 async function gesichtAuf(leise){
   try{const t=dekodiere(await GESICHT.oeffnen(gesicht()));if(!token)await oeffne(t)}
   catch(e){const m=GESICHT.meldung(e);if(m&&!token&&!(leise&&e.name==='NotAllowedError')){S.meldung=m;zeichne()}}
 }
 const gesichtSofort=()=>{if(!token&&gesicht())GESICHT.sofort(()=>{if(!token)gesichtAuf(true)})};
 
-let token='',kopieKey=null,offen=[],sendet=false,stand='',kette=Promise.resolve();
+/* wurzel = erster Schlüssel, den Passwort und Face ID schützen; token = der zurzeit gültige (schluessel.js). */
+let wurzel='',token='',kopieKey=null,offen=[],sendet=false,stand='',kette=Promise.resolve();
 function sichere(){
   const k=kopieKey,a=JSON.stringify(S.vertraege),o=JSON.stringify(offen);
   if(!k)return;
@@ -76,6 +77,11 @@ async function aendere(datei,tun,t=token,leer){
 }
 const wende=(l,op)=>{const i=l.findIndex(v=>v.id===op.id),n=[...l];if(!op.wert){if(i>=0)n.splice(i,1)}else if(i>=0)n[i]=op.wert;else n.push(op.wert);return n};
 const fehlertext=e=>e?.status===401?'Der Zugangsschlüssel ist ungültig oder abgelaufen.':e?.status===403||e?.status===404?'Der Schlüssel darf nicht auf vertraege-daten zugreifen.':'Keine Verbindung. Änderungen werden später übertragen.';
+const neuerSchluessel=()=>({repo:'vertraege-daten',tun:async neu=>{
+  const w=wurzel;await hole('vertraege.json',neu);if(!w||w!==wurzel)throw{text:'Bitte erst entsperren.'};
+  await SCHLUESSEL.setzen('wv-neu',w,neu);token=neu;stand='';lade();
+}});
+const pruefeAblauf=e=>{if(token&&e?.status===401)SCHLUESSEL.abgelaufen(neuerSchluessel())};
 async function sende(){
   const t=token;
   if(sendet||!t||!offen.length)return;
@@ -86,7 +92,7 @@ async function sende(){
       if(token!==t)break;
       offen=offen.filter(o=>!paket.includes(o));sichere();
     }stand=''}
-  catch(e){stand=fehlertext(e)}
+  catch(e){if(token===t){stand=fehlertext(e);pruefeAblauf(e)}}
   sendet=false;zeigeStand();
 }
 function speichere(id,wert){
@@ -96,7 +102,7 @@ function speichere(id,wert){
 async function lade(){
   const t=token;if(!t)return zeichne();
   try{await sende();const r=await hole('vertraege.json',t);if(token!==t)return;S.vertraege=offen.reduce(wende,r.wert);S.geladen=true;sichere();if(!offen.length)stand=''}
-  catch(e){if(token!==t)return;stand=fehlertext(e)}
+  catch(e){if(token!==t)return;stand=fehlertext(e);pruefeAblauf(e)}
   if(S.entwurf||S.angebot||S.blatt||document.activeElement?.matches('input,textarea,select'))zeigeStand();else zeichne();
 }
 function zeigeStand(){$('#sync').textContent=!token?(lies_('wv-tresor',null)?'Gesperrt':'Noch nicht verbunden'):stand||(offen.length?'Übertrage …':S.geladen?'Mit GitHub synchron':'Lade …')}
@@ -234,7 +240,7 @@ function vVergleich(){
   `<div class="neben" style="margin-top:12px">${esc(kurz(v))}</div><button class="haupt voll" data-a="angebotneu">${ic('plus')}Angebot eintragen</button>`;
 }
 function vMehr(){return `<div class="karte"><h2>Erinnerungen</h2><div class="neben">Mitteilung 8 Wochen, 4 Wochen und 1 Woche vor jeder Frist und am Tag deines jährlichen Vergleichs. Einmal pro Gerät einschalten.</div><button class="haupt voll" data-a="push">Mitteilungen einschalten</button></div>
-  <div class="karte"><h2>Sicherheit</h2><div class="neben">Die App sperrt sich nach 5 Minuten im Hintergrund. Auf dem Handy liegen die Daten verschlüsselt, auf GitHub in deinem privaten Repository.</div>${GESICHT.moeglich()?`<button class="voll" data-a="gesichtein">${gesicht()?'Face ID neu einrichten':'Face ID einrichten'}</button>`:''}<button class="voll" data-a="sperren">Jetzt sperren</button><button class="voll" data-a="trennen">${S.trennen?(offen.length?'Nicht übertragene Änderungen gehen verloren. Trotzdem?':'Wirklich entfernen?'):'Schlüssel von diesem Handy entfernen'}</button></div>
+  <div class="karte"><h2>Sicherheit</h2><div class="neben">Die App sperrt sich nach 5 Minuten im Hintergrund. Auf dem Handy liegen die Daten verschlüsselt, auf GitHub in deinem privaten Repository.</div>${GESICHT.moeglich()?`<button class="voll" data-a="gesichtein">${gesicht()?'Face ID neu einrichten':'Face ID einrichten'}</button>`:''}<button class="voll" data-a="sperren">Jetzt sperren</button><button class="voll" data-a="tauschen">GitHub-Schlüssel tauschen</button><button class="voll" data-a="trennen">${S.trennen?(offen.length?'Nicht übertragene Änderungen gehen verloren. Trotzdem?':'Wirklich entfernen?'):'Schlüssel von diesem Handy entfernen'}</button></div>
   <div class="karte"><h2>Daten</h2><button class="voll" data-a="neuladen" style="margin-top:0">Neu laden</button></div>
   <p class="neben">Die Fristen rechnet die App aus deinen Angaben. Es gilt immer, was im Vertrag steht.</p>`}
 function vVerbinden(){
@@ -300,8 +306,9 @@ document.addEventListener('click',e=>{
   else if(a==='neuladen')return lade();
   else if(a==='gesicht')return gesichtAuf();
   else if(a==='gesichtein')return GESICHT.anbieten(gesichtEin);
+  else if(a==='tauschen')return SCHLUESSEL.tauschen(neuerSchluessel());
   else if(a==='sperren')return sperre();
-  else if(a==='trennen'){if(!S.trennen)S.trennen=true;else{S.trennen=false;S.entwurf=null;S.angebot=null;['wv-tresor','wv-gesicht','wv-kopie','wv-offen'].forEach(x=>localStorage.removeItem(x));return sperre()}}
+  else if(a==='trennen'){if(!S.trennen)S.trennen=true;else{S.trennen=false;S.entwurf=null;S.angebot=null;['wv-tresor','wv-neu','wv-gesicht','wv-kopie','wv-offen'].forEach(x=>localStorage.removeItem(x));return sperre()}}
   zeichne();
 });
 document.addEventListener('input',e=>{const p=e.target.dataset?.f;if(p&&S.entwurf)setzen(S.entwurf,p,e.target.value)});
@@ -346,7 +353,7 @@ document.addEventListener('submit',async e=>{
     if(pw!==wert('pw2'))return fehler('Die Passwörter sind nicht gleich.');
     knopf.disabled=true;
     try{await hole('vertraege.json',t)}catch(x){knopf.disabled=false;return fehler(x?.status?fehlertext(x):'Keine Verbindung. Versuche es noch einmal.')}
-    try{await verschliesse(t,pw)}catch(x){knopf.disabled=false;return fehler('Speichern hat nicht geklappt.')}
+    try{await verschliesse(t,pw);localStorage.removeItem('wv-neu')}catch(x){knopf.disabled=false;return fehler('Speichern hat nicht geklappt.')}
     await oeffne(t);GESICHT.anbieten(gesichtEin);
   }
 });
@@ -357,10 +364,11 @@ async function oeffne(t){
   const hol=async(k,d)=>{try{return JSON.parse(await oeffnePaket(kopieKey,lies_(k,null)))}catch(e){return d}};
   const kopie=await hol('wv-kopie',null);offen=await hol('wv-offen',[]);
   if(kopie){S.vertraege=kopie;S.geladen=true}
-  token=t;S.meldung='';stand='';zeichne();lade();
+  const gueltig=await SCHLUESSEL.lesen('wv-neu',t);
+  wurzel=t;token=gueltig;S.meldung='';stand='';zeichne();lade();
 }
 /* Ein begonnener Entwurf bleibt im Speicher und erscheint nach dem Entsperren wieder. */
-function sperre(){GESICHT.weg();token='';kopieKey=null;offen=[];S.vertraege=[];S.geladen=false;S.meldung='';S.blatt=null;S.angebot=null;zeichne()}
+function sperre(){GESICHT.weg();SCHLUESSEL.zu();wurzel=token='';kopieKey=null;offen=[];S.vertraege=[];S.geladen=false;S.meldung='';S.blatt=null;S.angebot=null;zeichne()}
 zeichne();gesichtSofort();
 let weg=0;
 document.addEventListener('visibilitychange',()=>{
